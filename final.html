@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kode Ksatria - Game Edukasi Pemrograman Python</title>
+    <!-- Tailwind CSS untuk Styling Premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome untuk Icon bergaya RPG -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Fira Code untuk Editor, Press Start 2P untuk retro feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Cinzel:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .rpg-title {
+            font-family: 'Cinzel', serif;
+        }
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+        /* Custom Scrollbar untuk Editor */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen overflow-x-hidden flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- SOUND ENGINE (Web Audio API) -->
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'coin') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, now); // D5
+                osc.frequency.setValueAtTime(880, now + 0.08); // A5
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(10, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'step') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(80, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.1);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'victory') {
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C, E, G, C
+                notes.forEach((freq, i) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.type = 'square';
+                    noteOsc.frequency.setValueAtTime(freq, now + i * 0.1);
+                    noteGain.gain.setValueAtTime(0.05, now + i * 0.1);
+                    noteGain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.2);
+                    noteOsc.start(now + i * 0.1);
+                    noteOsc.stop(now + i * 0.1 + 0.25);
+                });
+            } else if (type === 'defeat') {
+                const notes = [311.13, 293.66, 277.18, 220.00]; // Eb, D, Db, A
+                notes.forEach((freq, i) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.type = 'sawtooth';
+                    noteOsc.frequency.setValueAtTime(freq, now + i * 0.15);
+                    noteGain.gain.setValueAtTime(0.08, now + i * 0.15);
+                    noteGain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.3);
+                    noteOsc.start(now + i * 0.15);
+                    noteOsc.stop(now + i * 0.15 + 0.35);
+                });
+            }
+        }
+    </script>
+
+    <!-- HEADER / NAVIGATION BAR -->
+    <header class="bg-slate-900 border-b border-slate-800 py-3 px-6 shadow-md flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-500 text-slate-950 p-2 rounded-lg font-bold shadow-lg shadow-amber-500/20 animate-pulse">
+                <i class="fa-solid fa-code text-xl"></i>
+            </div>
+            <div>
+                <h1 class="rpg-title text-xl font-extrabold tracking-wide text-amber-400">KODE KSATRIA</h1>
+                <p class="text-xs text-slate-400">Edisi Evaluasi Pemrograman RPG</p>
+            </div>
+        </div>
+        <!-- Stats Panel -->
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2 bg-slate-950/60 py-1.5 px-3 rounded-full border border-slate-800">
+                <i class="fa-solid fa-gem text-emerald-400 animate-pulse"></i>
+                <span id="global-gems" class="text-sm font-semibold text-emerald-300">120</span>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-950/60 py-1.5 px-3 rounded-full border border-slate-800">
+                <i class="fa-solid fa-coins text-amber-400"></i>
+                <span id="global-gold" class="text-sm font-semibold text-amber-300">450</span>
+            </div>
+            <button onclick="resetProgress()" class="text-xs text-slate-500 hover:text-rose-400 transition flex items-center gap-1">
+                <i class="fa-solid fa-rotate-left"></i> Reset Progress
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTAINER SCENES -->
+    <main class="flex-grow flex flex-col relative">
+
+        <!-- SCENE 1: PETA PETUALANGAN (CAMPAIGN MAP) -->
+        <div id="scene-map" class="flex-grow flex flex-col justify-center items-center p-6 relative">
+            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-amber-950/10 via-slate-950 to-slate-950 -z-10"></div>
+            
+            <div class="max-w-5xl w-full text-center mb-8">
+                <h2 class="rpg-title text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500 tracking-wider">
+                    PETA ADVENTURE KODE
+                </h2>
+                <p class="text-slate-400 mt-1 max-w-xl mx-auto text-sm">
+                    Lalui setiap rintangan di bawah untuk membuktikan kemampuan algoritma kodingmu!
+                </p>
+            </div>
+
+            <!-- RPG Path Map Visualizer -->
+            <div class="relative w-full max-w-4xl bg-slate-900/60 border border-slate-800/80 rounded-2xl p-8 shadow-2xl backdrop-blur-sm min-h-[400px] flex flex-col justify-between overflow-hidden">
+                <div class="absolute inset-0 opacity-5 pointer-events-none" style="background-image: radial-gradient(circle, #f59e0b 1px, transparent 1px); background-size: 24px 24px;"></div>
+                
+                <!-- Dotted Connection Lines -->
+                <svg class="absolute inset-0 w-full h-full pointer-events-none" style="z-index: 0;">
+                    <line id="path-line-1" x1="25%" y1="50%" x2="75%" y2="50%" stroke="#475569" stroke-width="4" stroke-dasharray="8,8" />
+                </svg>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-12 relative z-10 my-auto">
+                    
+                    <!-- Level 1 Node -->
+                    <div class="flex flex-col items-center">
+                        <div class="relative group">
+                            <div class="absolute -inset-1 bg-gradient-to-r from-amber-500 to-yellow-500 rounded-full blur opacity-70 group-hover:opacity-100 transition duration-300 animate-pulse"></div>
+                            <button onclick="selectLevel(1)" class="relative w-28 h-28 bg-gradient-to-br from-slate-800 to-slate-950 border-2 border-amber-400 rounded-full flex flex-col items-center justify-center shadow-2xl hover:scale-105 transition-all active:scale-95">
+                                <i class="fa-solid fa-leaf text-3xl text-emerald-400 mb-1"></i>
+                                <span class="text-xs font-bold tracking-widest text-amber-400">LEVEL 1</span>
+                            </button>
+                            <div class="absolute -top-2 -right-2 bg-amber-400 text-slate-950 font-bold text-xs px-2.5 py-1 rounded-full shadow border border-slate-950 flex items-center gap-1">
+                                <i class="fa-solid fa-star"></i> <span id="level-1-star">3/3</span>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <h3 class="font-bold text-amber-200 text-lg">Lembah Permata</h3>
+                            <p class="text-xs text-slate-400">Navigasi Dasar & Belokan (2 Tahap)</p>
+                            <span class="inline-block mt-2 px-3 py-1 bg-emerald-500/15 text-emerald-400 text-[10px] uppercase font-bold rounded-full border border-emerald-500/20">Selesai</span>
+                        </div>
+                    </div>
+
+                    <!-- Level 2 Node -->
+                    <div class="flex flex-col items-center">
+                        <div class="relative group">
+                            <div id="glow-lv2" class="absolute -inset-1 bg-gradient-to-r from-slate-800 to-slate-900 rounded-full blur opacity-40 group-hover:opacity-100 transition duration-300"></div>
+                            <button id="btn-lv2" onclick="selectLevel(2)" class="relative w-28 h-28 bg-gradient-to-br from-slate-800 to-slate-950 border-2 border-slate-800 rounded-full flex flex-col items-center justify-center shadow-2xl hover:scale-105 transition-all active:scale-95">
+                                <i id="icon-lv2" class="fa-solid fa-skull text-3xl text-slate-600 mb-1"></i>
+                                <span class="text-xs font-bold tracking-widest text-slate-500" id="text-lv2">LEVEL 2</span>
+                            </button>
+                            <div id="star-lv2" class="absolute -top-2 -right-2 bg-slate-800 text-slate-400 font-bold text-xs px-2.5 py-1 rounded-full shadow border border-slate-950 flex items-center gap-1">
+                                <i class="fa-solid fa-lock"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <h3 class="font-bold text-slate-400 text-lg" id="title-lv2">Hutan Goblin</h3>
+                            <p class="text-xs text-slate-400">Sintaks Pertempuran & Rintangan Goblin</p>
+                            <span id="badge-lv2" class="inline-block mt-2 px-3 py-1 bg-slate-800 text-slate-400 text-[10px] uppercase font-bold rounded-full border border-slate-700">Terkunci</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="border-t border-slate-800/80 pt-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-amber-500 animate-bounce"></i>
+                        <span>Selesaikan 2 Tahap di Lembah Permata untuk membuka akses ke gerbang Hutan Goblin!</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCENE 2: ARENA KODING (PLAYING SCREEN) -->
+        <div id="scene-arena" class="hidden flex-grow grid grid-cols-1 lg:grid-cols-12 overflow-hidden h-full">
+            
+            <!-- LEFT PANEL: CODE WORKSPACE (5 Cols) -->
+            <div class="lg:col-span-5 border-r border-slate-800 flex flex-col bg-slate-950 h-[calc(100vh-65px)] overflow-hidden">
+                <!-- Editor Header Tabs -->
+                <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                        <span class="text-xs font-semibold text-slate-300 ml-2 code-font flex items-center gap-1">
+                            <i class="fa-brands fa-python text-amber-400"></i> main.py
+                        </span>
+                    </div>
+                    <!-- Current Stage Indicator Tab -->
+                    <span id="stage-tracker-badge" class="px-2 py-0.5 bg-indigo-950 text-indigo-300 text-[11px] font-bold rounded border border-indigo-800">
+                        Tahap 1 / 2
+                    </span>
+                    <button onclick="goToMap()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition flex items-center gap-1.5 font-semibold">
+                        <i class="fa-solid fa-chevron-left"></i> Peta Utama
+                    </button>
+                </div>
+
+                <!-- Level Context Instructions -->
+                <div class="p-4 bg-slate-900/40 border-b border-slate-800">
+                    <h3 id="arena-level-title" class="text-amber-400 font-bold text-sm tracking-wide mb-1 flex items-center gap-1.5">
+                        <!-- Dynamic Title -->
+                    </h3>
+                    <p id="arena-level-desc" class="text-slate-300 text-xs leading-relaxed">
+                        <!-- Dynamic Instructions -->
+                    </p>
+                </div>
+
+                <!-- Interactive Command Insertion Palette -->
+                <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Metode Cepat:</span>
+                    <button onclick="insertCommand('hero.moveRight()')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-amber-300 rounded code-font transition">
+                        .moveRight()
+                    </button>
+                    <button onclick="insertCommand('hero.moveLeft()')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-amber-300 rounded code-font transition">
+                        .moveLeft()
+                    </button>
+                    <button onclick="insertCommand('hero.moveUp()')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-amber-300 rounded code-font transition">
+                        .moveUp()
+                    </button>
+                    <button onclick="insertCommand('hero.moveDown()')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-amber-300 rounded code-font transition">
+                        .moveDown()
+                    </button>
+                    <button id="btn-palette-attack" onclick="insertCommand('hero.attack()')" class="px-2 py-1 bg-rose-900/40 hover:bg-rose-900/60 border border-rose-800 text-[11px] text-rose-300 rounded code-font transition hidden">
+                        .attack()
+                    </button>
+                </div>
+
+                <!-- Live Python Code Editor -->
+                <div class="flex-grow flex relative overflow-hidden">
+                    <div id="editor-gutter" class="w-12 bg-slate-950/80 text-slate-600 select-none text-right pr-3 pt-4 code-font text-sm leading-6 border-r border-slate-900">
+                        1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14
+                    </div>
+                    <textarea id="code-editor" class="flex-grow w-full bg-slate-900/20 text-slate-200 outline-none p-4 code-font text-sm leading-6 resize-none whitespace-pre overflow-y-auto" spellcheck="false" placeholder="# Tulis perintah gerakan kodemu di sini..."></textarea>
+                </div>
+
+                <!-- Simulation & Controls Panel -->
+                <div class="p-4 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-2">
+                        <button id="btn-run" onclick="runCode()" class="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold text-sm rounded shadow-lg shadow-amber-500/10 flex items-center gap-2 transition active:scale-95">
+                            <i class="fa-solid fa-play"></i> JALANKAN KODE
+                        </button>
+                        <button id="btn-reset" onclick="resetArena()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm rounded transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate-right"></i> Reset
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500">Kecepatan:</span>
+                        <select id="speed-selector" class="bg-slate-800 text-slate-300 text-xs px-2 py-1.5 rounded border border-slate-700">
+                            <option value="1">1x Normal</option>
+                            <option value="1.5">1.5x Cepat</option>
+                            <option value="2">2x Super</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Console Output Log -->
+                <div class="h-32 bg-slate-950 border-t border-slate-800 flex flex-col overflow-hidden">
+                    <div class="bg-slate-900 px-4 py-1.5 flex items-center justify-between border-b border-slate-800">
+                        <span class="text-xs font-bold text-slate-400 code-font flex items-center gap-1.5">
+                            <i class="fa-solid fa-terminal text-[10px]"></i> KONSOL PYTHON
+                        </span>
+                        <button onclick="clearConsole()" class="text-[10px] text-slate-500 hover:text-slate-300">Hapus</button>
+                    </div>
+                    <div id="console-logs" class="p-3 overflow-y-auto flex-grow code-font text-xs text-slate-300 leading-5 space-y-1 select-text">
+                        <div class="text-slate-500">>> Konsol diinisialisasi. Menunggu eksekusi Ksatria...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: INTERACTIVE GAME WORLD (7 Cols) -->
+            <div class="lg:col-span-7 flex flex-col bg-slate-900 justify-center items-center p-6 relative">
+                <!-- Outer Decorative Frame mimicking CodeCombat game window -->
+                <div class="relative w-full max-w-2xl bg-slate-950 border-4 border-slate-800 rounded-xl p-2 shadow-2xl">
+                    <div class="absolute top-[-18px] left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-bold text-xs uppercase tracking-widest px-4 py-1 rounded shadow-lg">
+                        Layar Simulasi Petualangan
+                    </div>
+
+                    <!-- Canvas Screen -->
+                    <canvas id="game-canvas" class="w-full aspect-[4/3] bg-slate-900 rounded-lg shadow-inner block"></canvas>
+                </div>
+
+                <!-- Help Legend Info -->
+                <div class="mt-4 max-w-xl w-full grid grid-cols-4 gap-2 bg-slate-950/40 border border-slate-800/80 p-3 rounded-lg text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                        <span class="text-slate-400">Pahlawan: <span class="text-amber-300">Ksatria</span></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                        <span class="text-slate-400">Lawan: <span class="text-rose-400">Goblin</span></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+                        <span class="text-slate-400">Tujuan: <span class="text-emerald-300">Pintu Piala</span></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>
+                        <span class="text-slate-400">Dinding: <span class="text-indigo-300">Penghalang</span></span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- SUCCESS / MODAL POPUP -->
+    <div id="modal-success" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-amber-400 max-w-md w-full mx-4 rounded-2xl p-6 shadow-2xl text-center relative overflow-hidden">
+            <div class="absolute -top-10 -left-10 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl"></div>
+            <div class="absolute -bottom-10 -right-10 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl"></div>
+
+            <div class="w-20 h-20 bg-amber-500/20 text-amber-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-amber-400 animate-bounce">
+                <i class="fa-solid fa-trophy text-4xl"></i>
+            </div>
+            
+            <h3 id="success-headline" class="rpg-title text-2xl font-black text-amber-400 tracking-wide mb-1">TAHAP SELESAI!</h3>
+            <p id="success-subheadline" class="text-xs text-slate-400 uppercase tracking-widest mb-4">Logika Kode Kamu Sempurna</p>
+            
+            <!-- Rewards Grid -->
+            <div class="grid grid-cols-2 gap-4 bg-slate-950/60 p-3 rounded-lg border border-slate-800 mb-6">
+                <div class="flex flex-col items-center">
+                    <span class="text-slate-500 text-[10px] uppercase font-bold">Koin Terkumpul</span>
+                    <span class="text-amber-400 font-extrabold text-lg flex items-center gap-1.5">
+                        <i class="fa-solid fa-coins text-sm"></i> +150
+                    </span>
+                </div>
+                <div class="flex flex-col items-center">
+                    <span class="text-slate-500 text-[10px] uppercase font-bold">Bonus Kristal</span>
+                    <span class="text-emerald-400 font-extrabold text-lg flex items-center gap-1.5">
+                        <i class="fa-solid fa-gem text-sm"></i> +30
+                    </span>
+                </div>
+            </div>
+
+            <!-- Modal Action Buttons -->
+            <div class="flex flex-col gap-2">
+                <button id="btn-next-level" onclick="proceedToNextStage()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold rounded shadow-lg shadow-emerald-500/15 transition active:scale-95 uppercase tracking-wider text-sm">
+                    LANJUTKAN PERJALANAN
+                </button>
+                <button onclick="closeSuccessModal()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded transition">
+                    Tinjau Ulang Kodemu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FAILURE / MODAL POPUP -->
+    <div id="modal-failure" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-rose-500 max-w-md w-full mx-4 rounded-2xl p-6 shadow-2xl text-center relative overflow-hidden">
+            
+            <div class="w-20 h-20 bg-rose-500/20 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-rose-500">
+                <i class="fa-solid fa-skull-crossbones text-4xl"></i>
+            </div>
+            
+            <h3 class="rpg-title text-2xl font-black text-rose-400 tracking-wide mb-1">MISI GAGAL!</h3>
+            <p class="text-xs text-slate-400 uppercase tracking-widest mb-4">Ada Kesalahan Logika dalam Kode</p>
+            
+            <p id="failure-reason-desc" class="text-slate-300 text-xs leading-relaxed bg-slate-950/60 p-3 rounded border border-slate-800 mb-6">
+                <!-- Reason goes here -->
+            </p>
+
+            <div class="flex flex-col gap-2">
+                <button onclick="closeFailureModal()" class="w-full py-3 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-bold rounded shadow-lg shadow-rose-500/15 transition active:scale-95">
+                    COBA LAGI / PERBAIKI KODE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Game Global & Level Unlocking
+        let unlockedLevels = [1]; 
+        let goldBalance = 300;
+        let gemBalance = 80;
+        let currentLevelId = 1;
+        let currentStageIndex = 0; // 0 for Stage 1, 1 for Stage 2
+
+        const globalGemsEl = document.getElementById('global-gems');
+        const globalGoldEl = document.getElementById('global-gold');
+        const mapScene = document.getElementById('scene-map');
+        const arenaScene = document.getElementById('scene-arena');
+
+        // Level config containing multiple stages per Level
+        const levelConfig = {
+            1: {
+                name: "Lembah Permata",
+                allowAttack: false,
+                stages: [
+                    {
+                        title: "Lembah Permata - Tahap 1: Gerakan Dasar",
+                        desc: "Selamat datang di Ksatria Kode! Tuntun Ksatria Python mengoleksi **Kristal Hijau** lalu melangkah ke **Pintu Keluar Piala** untuk menyelesaikan tahap awal. Perintah: `hero.moveRight()`, `hero.moveDown()`.",
+                        initialCode: "# Tahap 1: Navigasi Dasar\nhero.moveRight()\nhero.moveRight()\nhero.moveDown()\nhero.moveDown()\nhero.moveRight()\n",
+                        gridSize: 8,
+                        startX: 1,
+                        startY: 1,
+                        elements: [
+                            { type: 'crystal', x: 3, y: 1 },
+                            { type: 'door', x: 6, y: 3 }
+                        ],
+                        walls: []
+                    },
+                    {
+                        title: "Lembah Permata - Tahap 2: Jalur Berkelok",
+                        desc: "Dinding kastil kuno menghalangi jalan langsung Anda! Navigasikan pahlawan berputar menghindari rintangan batu kastil untuk mengumpulkan koin & kristal, kemudian raih **Pintu Piala**.",
+                        initialCode: "# Tahap 2: Menghindari Dinding Kastil\nhero.moveRight()\nhero.moveDown()\nhero.moveDown()\nhero.moveRight()\n",
+                        gridSize: 8,
+                        startX: 1,
+                        startY: 1,
+                        elements: [
+                            { type: 'crystal', x: 1, y: 5 },
+                            { type: 'crystal', x: 5, y: 1 },
+                            { type: 'door', x: 7, y: 4 }
+                        ],
+                        // Custom coordinates for blocked path obstacles
+                        walls: [
+                            { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 },
+                            { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }
+                        ]
+                    }
+                ]
+            },
+            2: {
+                name: "Hutan Goblin",
+                allowAttack: true,
+                stages: [
+                    {
+                        title: "Hutan Goblin - Tahap 1: Tebasan Pertama",
+                        desc: "Satu Goblin patroli menghalangi langkah Anda ke Peti Harta! Dekati goblin di grid sebelahnya lalu panggil jurus tebasan `hero.attack()` untuk merobohkannya terlebih dahulu, barulah melaju ke **Peti Emas**.",
+                        initialCode: "# Tahap 1: Hadapi Goblin Penjaga\nhero.moveRight()\nhero.attack()\nhero.moveRight()\nhero.moveDown()\n",
+                        gridSize: 8,
+                        startX: 1,
+                        startY: 2,
+                        elements: [
+                            { type: 'goblin', x: 2, y: 2, hp: 1 },
+                            { type: 'chest', x: 5, y: 3 },
+                            { type: 'door', x: 7, y: 3 }
+                        ],
+                        walls: []
+                    },
+                    {
+                        title: "Hutan Goblin - Tahap 2: Kepungan Ganda",
+                        desc: "Dua Goblin ganas memblokade dua lorong sempit hutan! Rencanakan pergerakan algoritma kodingmu secara tepat: serang setiap Goblin saat bersebelahan sebelum berjalan melewatinya demi piala emas kastil.",
+                        initialCode: "# Tahap 2: Rencana Serangan Ganda\nhero.moveRight()\n",
+                        gridSize: 8,
+                        startX: 1,
+                        startY: 1,
+                        elements: [
+                            { type: 'goblin', x: 3, y: 1, hp: 1 },
+                            { type: 'goblin', x: 3, y: 5, hp: 1 },
+                            { type: 'chest', x: 5, y: 3 },
+                            { type: 'door', x: 8, y: 3 }
+                        ],
+                        walls: [
+                            { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 },
+                            { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 4 }, { x: 6, y: 5 }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        function updateGlobalStats() {
+            globalGemsEl.innerText = gemBalance;
+            globalGoldEl.innerText = goldBalance;
+            
+            // Unlocks Level 2 Node visually if Level 1 is completely beaten
+            if (unlockedLevels.includes(2)) {
+                document.getElementById('glow-lv2').classList.remove('from-slate-800', 'to-slate-900');
+                document.getElementById('glow-lv2').classList.add('from-cyan-500', 'to-indigo-500', 'animate-pulse');
+                document.getElementById('btn-lv2').classList.remove('border-slate-800');
+                document.getElementById('btn-lv2').classList.add('border-cyan-400');
+                document.getElementById('icon-lv2').classList.remove('text-slate-600');
+                document.getElementById('icon-lv2').classList.add('text-cyan-400', 'fa-shield-halved');
+                document.getElementById('icon-lv2').classList.add('fa-skull');
+                document.getElementById('text-lv2').classList.remove('text-slate-500');
+                document.getElementById('text-lv2').classList.add('text-cyan-400');
+                document.getElementById('star-lv2').innerHTML = '<i class="fa-solid fa-star text-cyan-400"></i> 0/3';
+                document.getElementById('star-lv2').classList.remove('bg-slate-800', 'text-slate-400');
+                document.getElementById('star-lv2').classList.add('bg-cyan-500', 'text-slate-950');
+                document.getElementById('title-lv2').classList.remove('text-slate-400');
+                document.getElementById('title-lv2').classList.add('text-cyan-300');
+                document.getElementById('badge-lv2').classList.remove('bg-slate-800', 'text-slate-400', 'border-slate-700');
+                document.getElementById('badge-lv2').classList.add('bg-cyan-500/10', 'text-cyan-400', 'border-cyan-500/20');
+                document.getElementById('badge-lv2').innerText = 'SIAP PLAY';
+                document.getElementById('path-line-1').setAttribute('stroke', '#22d3ee');
+            }
+        }
+
+        function resetProgress() {
+            unlockedLevels = [1];
+            goldBalance = 300;
+            gemBalance = 80;
+            currentStageIndex = 0;
+            updateGlobalStats();
+            appendConsoleLog(">> Progress game telah di-reset ke tingkat awal.");
+            goToMap();
+        }
+
+        function selectLevel(id) {
+            if (id === 2 && !unlockedLevels.includes(2)) {
+                // Shake failure effect or play warning thud
+                playSound('defeat');
+                appendConsoleLog("<span class='text-rose-400'>[TERKUNCI] Kalahkan Level 1 Tahap 1 & 2 untuk masuk Hutan Goblin!</span>");
+                return;
+            }
+            currentLevelId = id;
+            currentStageIndex = 0; // Starts from Stage 1 whenever selected
+            goToArena();
+        }
+
+        function goToMap() {
+            arenaScene.classList.add('hidden');
+            mapScene.classList.remove('hidden');
+            updateGlobalStats();
+        }
+
+        function goToArena() {
+            mapScene.classList.add('hidden');
+            arenaScene.classList.remove('hidden');
+            initLevelArena(currentLevelId, currentStageIndex);
+        }
+
+        // ============================================
+        // CANVAS ENGINE & OBSTACLES (PRECISE ALIGNMENT FIX)
+        // ============================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let gridCellSize = 64; 
+        let levelData = {};
+        let stageData = {};
+        let hero = { x: 1, y: 1, drawX: 64, drawY: 64, targetX: 64, targetY: 64, isMoving: false, faceDirection: 'right', isAttacking: false, attackProgress: 0 };
+        let activeElements = [];
+        let executionSteps = [];
+        let currentStepIndex = 0;
+        let isSimulating = false;
+        let speedMultiplier = 1;
+
+        // Wall torch flame animation cycle variables
+        let torchFrame = 0;
+
+        // CRITICAL FIX: Computes canvas size FIRST, then maps hero coords to avoid offset displacement
+        function resizeCanvas() {
+            canvas.width = 640;
+            canvas.height = 480;
+            gridCellSize = canvas.width / 10; 
+        }
+
+        function initLevelArena(levelId, stageIdx) {
+            // 1. MUST Resize canvas FIRST to compute correct gridCellSize (Fixes misalignment shown in Screenshot 2026-05-29 at 13.03.41.png)
+            resizeCanvas();
+
+            levelData = levelConfig[levelId];
+            stageData = levelData.stages[stageIdx];
+
+            // Update DOM Info Panel
+            document.getElementById('arena-level-title').innerHTML = `<i class="fa-solid fa-gamepad text-amber-400"></i> ${stageData.title}`;
+            document.getElementById('arena-level-desc').innerText = stageData.desc;
+            document.getElementById('code-editor').value = stageData.initialCode;
+            document.getElementById('stage-tracker-badge').innerText = `Tahap ${stageIdx + 1} / 2`;
+            
+            const attackBtn = document.getElementById('btn-palette-attack');
+            if (levelData.allowAttack) {
+                attackBtn.classList.remove('hidden');
+            } else {
+                attackBtn.classList.add('hidden');
+            }
+
+            // Deep clone level items/elements
+            activeElements = JSON.parse(JSON.stringify(stageData.elements));
+            
+            // Set Hero properties aligning perfectly into the center of computed coordinates
+            hero.x = stageData.startX;
+            hero.y = stageData.startY;
+            hero.drawX = stageData.startX * gridCellSize;
+            hero.drawY = stageData.startY * gridCellSize;
+            hero.targetX = hero.drawX;
+            hero.targetY = hero.drawY;
+            hero.isMoving = false;
+            hero.isAttacking = false;
+
+            clearConsole();
+            appendConsoleLog(`>> Memasuki ${stageData.title}. Tulis algoritma kodingmu lalu jalankan!`);
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const rows = 8;
+            const cols = 10;
+
+            // 1. Decorative Cobblestone / Dungeon Floor tiles
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const isEven = (r + c) % 2 === 0;
+                    ctx.fillStyle = isEven ? '#131c2e' : '#0c1220'; 
+                    ctx.fillRect(c * gridCellSize, r * gridCellSize, gridCellSize, gridCellSize);
+                    
+                    // Fine Medieval Ground outlines
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(c * gridCellSize, r * gridCellSize, gridCellSize, gridCellSize);
+
+                    // Tiny grass clumps / cobblestone moss decals
+                    if ((r * c + r) % 7 === 0 && r > 0 && r < rows - 1 && c > 0 && c < cols - 1) {
+                        ctx.fillStyle = '#0f766e';
+                        ctx.fillRect(c * gridCellSize + 15, r * gridCellSize + 20, 4, 3);
+                        ctx.fillRect(c * gridCellSize + 18, r * gridCellSize + 18, 3, 5);
+                    }
+                }
+            }
+
+            // 2. Draw Outer Boundary Defensive Walls with integrated obor (torches)
+            ctx.fillStyle = '#1e293b';
+            for (let c = 0; c < cols; c++) {
+                drawOuterWall(c, 0);
+                drawOuterWall(c, rows - 1);
+            }
+            for (let r = 0; r < rows; r++) {
+                drawOuterWall(0, r);
+                drawOuterWall(cols - 1, r);
+            }
+
+            // 3. Draw Level stage custom interior obstacles / blocks
+            if (stageData.walls) {
+                stageData.walls.forEach(w => {
+                    drawStoneWallBlock(w.x, w.y);
+                });
+            }
+
+            // 4. Draw Obstacle Element Items (Crystals, Goblins, Chests, Door-Piala)
+            activeElements.forEach(item => {
+                if (item.type === 'crystal' && !item.collected) {
+                    drawCrystalItem(item.x, item.y);
+                } else if (item.type === 'chest' && !item.collected) {
+                    drawTreasureChest(item.x, item.y);
+                } else if (item.type === 'door') {
+                    drawTrophyGoalDoor(item.x, item.y);
+                } else if (item.type === 'goblin' && item.hp > 0) {
+                    drawGoblinMonster(item.x, item.y);
+                }
+            });
+
+            // 5. Draw Hero
+            drawHeroModel();
+
+            // 6. Physics/Animation calculations
+            updateMovementPhysics();
+
+            torchFrame += 0.15; // Slow animated obor cycle
+        }
+
+        function drawOuterWall(c, r) {
+            const ox = c * gridCellSize;
+            const oy = r * gridCellSize;
+
+            ctx.fillStyle = '#0f172a'; // Deep slate base
+            ctx.fillRect(ox, oy, gridCellSize, gridCellSize);
+            
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(ox + 2, oy + 2, gridCellSize - 4, gridCellSize - 4);
+
+            // Draw micro brick layers
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(ox + 8, oy + 12, gridCellSize - 16, 8);
+            ctx.fillRect(ox + 8, oy + 32, gridCellSize - 16, 8);
+
+            // Wall Torches Flicker on alternate top wall nodes
+            if (r === 0 && c % 3 === 1) {
+                drawInteractiveTorch(ox + gridCellSize / 2, oy + gridCellSize - 8);
+            }
+        }
+
+        function drawStoneWallBlock(gx, gy) {
+            const ox = gx * gridCellSize;
+            const oy = gy * gridCellSize;
+
+            ctx.fillStyle = '#312e81'; // Obsidian blue barrier
+            ctx.fillRect(ox + 4, oy + 4, gridCellSize - 8, gridCellSize - 8);
+
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(ox + 6, oy + 6, gridCellSize - 12, gridCellSize - 12);
+
+            // Rune pattern inside obstacles
+            ctx.fillStyle = '#818cf8';
+            ctx.fillRect(ox + gridCellSize / 2 - 4, oy + gridCellSize / 2 - 4, 8, 8);
+        }
+
+        function drawInteractiveTorch(tx, ty) {
+            // Torch body holder
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(tx - 3, ty, 6, 12);
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(tx - 4, ty - 3, 8, 3);
+
+            // Fire flame dynamic animated flicker size
+            const flameSize = 6 + Math.sin(torchFrame) * 2;
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#f59e0b';
+            
+            ctx.fillStyle = '#ef4444'; // Outer flame
+            ctx.beginPath();
+            ctx.arc(tx, ty - 5, flameSize, 0, Math.PI, true);
+            ctx.lineTo(tx, ty - 5 - flameSize * 1.5);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#f59e0b'; // Core hot flame
+            ctx.beginPath();
+            ctx.arc(tx, ty - 4, flameSize * 0.6, 0, Math.PI, true);
+            ctx.lineTo(tx, ty - 4 - flameSize * 0.9);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 0; // Restore shadow defaults
+        }
+
+        function drawTrophyGoalDoor(gx, gy) {
+            const ox = gx * gridCellSize + 4;
+            const oy = gy * gridCellSize + 2;
+            const w = gridCellSize - 8;
+            const h = gridCellSize - 4;
+
+            // Grand Archway frame
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(ox, oy, w, h);
+
+            // Door interior (magical portal)
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(ox + 4, oy + 6, w - 8, h - 6);
+
+            // Magical Aura Glow
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(ox + 6, oy + 8, w - 12, h - 10);
+
+            // DRAWING THE GOLDEN TROPHY CUP (Piala Emas) on the Door!
+            const cx = ox + w / 2;
+            const cy = oy + h / 2 + 4;
+
+            ctx.save();
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#fbbf24';
+
+            ctx.fillStyle = '#fbbf24'; // Golden Base Cup
+            // Cup Top Rim bowl
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - 8, 10, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(cx - 10, cy - 8);
+            ctx.quadraticCurveTo(cx - 10, cy + 4, cx, cy + 6);
+            ctx.quadraticCurveTo(cx + 10, cy + 4, cx + 10, cy - 8);
+            ctx.closePath();
+            ctx.fill();
+
+            // Trophy Handle Ears left & right
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx - 11, cy - 4, 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx + 11, cy - 4, 4, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Stem and Base pedestal
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(cx - 3, cy + 6, 6, 6); // Stem
+            ctx.fillRect(cx - 8, cy + 10, 16, 4); // Pedestal Base
+
+            ctx.restore();
+        }
+
+        function drawCrystalItem(gx, gy) {
+            const cx = gx * gridCellSize + gridCellSize / 2;
+            const cy = gy * gridCellSize + gridCellSize / 2;
+            const sz = gridCellSize / 4;
+
+            ctx.save();
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#10b981';
+
+            // Pulsing size effect
+            const pulsingSize = sz + Math.sin(torchFrame) * 1.5;
+
+            // Emerald Core shape
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - pulsingSize);
+            ctx.lineTo(cx + pulsingSize, cy);
+            ctx.lineTo(cx, cy + pulsingSize);
+            ctx.lineTo(cx - pulsingSize, cy);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crystal bright highlight
+            ctx.fillStyle = '#ecfdf5';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - pulsingSize);
+            ctx.lineTo(cx + pulsingSize / 3, cy);
+            ctx.lineTo(cx, cy + pulsingSize);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawTreasureChest(gx, gy) {
+            const ox = gx * gridCellSize + 10;
+            const oy = gy * gridCellSize + 15;
+            const w = gridCellSize - 20;
+            const h = gridCellSize - 25;
+
+            // Chest Wood base
+            ctx.fillStyle = '#7c2d12';
+            ctx.fillRect(ox, oy + 8, w, h - 8);
+
+            // Curved Chest cover
+            ctx.fillStyle = '#9a3412';
+            ctx.fillRect(ox, oy, w, 8);
+
+            // Golden hardware reinforcement
+            ctx.fillStyle = '#eab308';
+            ctx.fillRect(ox + 6, oy, 4, h);
+            ctx.fillRect(ox + w - 10, oy, 4, h);
+
+            // Golden Lock center
+            ctx.fillRect(ox + w / 2 - 4, oy + 6, 8, 7);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(ox + w / 2 - 2, oy + 9, 4, 4);
+        }
+
+        function drawGoblinMonster(gx, gy) {
+            const cx = gx * gridCellSize + gridCellSize / 2;
+            const cy = gy * gridCellSize + gridCellSize / 2;
+
+            ctx.save();
+            // Angry hovering float bounce effect
+            const goblinBounce = Math.sin(torchFrame * 1.5) * 2;
+
+            // Goblin Leather Jerkin Vest
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(cx - 10, cy + goblinBounce, 20, 14);
+
+            // Goblin Orc Green head
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(cx, cy - 8 + goblinBounce, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sharp pointed ears
+            ctx.beginPath();
+            ctx.moveTo(cx - 9, cy - 12 + goblinBounce);
+            ctx.lineTo(cx - 22, cy - 18 + goblinBounce);
+            ctx.lineTo(cx - 6, cy - 4 + goblinBounce);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(cx + 9, cy - 12 + goblinBounce);
+            ctx.lineTo(cx + 22, cy - 18 + goblinBounce);
+            ctx.lineTo(cx + 6, cy - 4 + goblinBounce);
+            ctx.fill();
+
+            // Furious evil glowing red eyes
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(cx - 5, cy - 10 + goblinBounce, 3, 3);
+            ctx.fillRect(cx + 2, cy - 10 + goblinBounce, 3, 3);
+
+            // Wood club weapon
+            ctx.fillStyle = '#854d0e';
+            ctx.fillRect(cx + 10, cy - 4 + goblinBounce, 5, 15);
+
+            ctx.restore();
+        }
+
+        function drawHeroModel() {
+            const cx = hero.drawX + gridCellSize / 2;
+            const cy = hero.drawY + gridCellSize / 2;
+
+            ctx.save();
+            
+            // Hero idle breathing bounce effect
+            const breatheOffset = (!hero.isMoving && !hero.isAttacking) ? Math.sin(torchFrame) * 1.5 : 0;
+
+            if (hero.faceDirection === 'left') {
+                ctx.translate(cx * 2, 0);
+                ctx.scale(-1, 1);
+            }
+
+            // Shield on back side
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(cx - 14, cy - 2 + breatheOffset, 6, 16);
+
+            // Paladin shining breastplate
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(cx - 10, cy - 5 + breatheOffset, 20, 20);
+
+            // Gold Knight Great-helmet
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(cx - 8, cy - 17 + breatheOffset, 16, 12);
+            
+            // Dark visor line
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - 6, cy - 13 + breatheOffset, 12, 4);
+
+            // Red helmet crest feather
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy - 17 + breatheOffset);
+            ctx.quadraticCurveTo(cx - 10, cy - 24 + breatheOffset, cx - 14, cy - 20 + breatheOffset);
+            ctx.quadraticCurveTo(cx - 6, cy - 18 + breatheOffset, cx - 1, cy - 17 + breatheOffset);
+            ctx.closePath();
+            ctx.fill();
+
+            // Sword Attack Animation Mechanics
+            ctx.fillStyle = '#e2e8f0'; 
+            if (hero.isAttacking) {
+                ctx.save();
+                ctx.translate(cx + 8, cy);
+                ctx.rotate((Math.PI / 3) * Math.sin(hero.attackProgress * Math.PI));
+                ctx.fillRect(0, -18, 5, 20); // Sharp steel edge
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(-2, -2, 9, 3); // Crossguard
+                ctx.restore();
+            } else {
+                // Default unsheathed resting position
+                ctx.fillRect(cx + 9, cy - 10 + breatheOffset, 4, 15);
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(cx + 7, cy - 2 + breatheOffset, 8, 3);
+            }
+
+            ctx.restore();
+        }
+
+        function updateMovementPhysics() {
+            const speed = 4 * speedMultiplier;
+
+            if (hero.drawX < hero.targetX) {
+                hero.drawX = Math.min(hero.drawX + speed, hero.targetX);
+            } else if (hero.drawX > hero.targetX) {
+                hero.drawX = Math.max(hero.drawX - speed, hero.targetX);
+            }
+
+            if (hero.drawY < hero.targetY) {
+                hero.drawY = Math.min(hero.drawY + speed, hero.targetY);
+            } else if (hero.drawY > hero.targetY) {
+                hero.drawY = Math.max(hero.drawY - speed, hero.targetY);
+            }
+
+            if (hero.drawX === hero.targetX && hero.drawY === hero.targetY) {
+                if (hero.isMoving) {
+                    hero.isMoving = false;
+                    playSound('step');
+                }
+            }
+
+            if (hero.isAttacking) {
+                hero.attackProgress += 0.1 * speedMultiplier;
+                if (hero.attackProgress >= 1) {
+                    hero.isAttacking = false;
+                    hero.attackProgress = 0;
+                }
+            }
+        }
+
+        // Particles System
+        let particles = [];
+        function createSlashParticles(gridX, gridY) {
+            const centerX = gridX * gridCellSize + gridCellSize / 2;
+            const centerY = gridY * gridCellSize + gridCellSize / 2;
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: centerX,
+                    y: centerY,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    color: Math.random() > 0.5 ? '#f59e0b' : '#ef4444',
+                    radius: Math.random() * 3 + 2,
+                    alpha: 1,
+                    decay: Math.random() * 0.05 + 0.02
+                });
+            }
+        }
+
+        function drawParticles() {
+            particles.forEach((p, idx) => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(idx, 1);
+                }
+            });
+        }
+
+        // ============================================
+        // PARSER & INTERPRETER ENGINE
+        // ============================================
+        function parseCodeToActions(codeText) {
+            const lines = codeText.split('\n');
+            const actions = [];
+            
+            let inLoop = false;
+            let loopCount = 0;
+            let loopBlock = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].trim();
+                if (!line || line.startsWith('#')) continue;
+
+                // Identifies standard python 'for i in range(x):' loops
+                const loopMatch = line.match(/for\s+\w+\s+in\s+range\((\d+)\)\s*:/);
+                if (loopMatch) {
+                    if (inLoop) {
+                        throw new Error(`Kesalahan Sintaks Baris ${i+1}: Loop bertumpuk (nested) belum didukung pada tahap ini.`);
+                    }
+                    inLoop = true;
+                    loopCount = parseInt(loopMatch[1]);
+                    loopBlock = [];
+                    continue;
+                }
+
+                const originalLine = lines[i];
+                const leadingSpaces = originalLine.length - originalLine.trimStart().length;
+                const actionObj = parseActionLine(line, i + 1);
+
+                if (inLoop) {
+                    if (leadingSpaces >= 2 || line === 'pass') {
+                        if (actionObj) loopBlock.push(actionObj);
+                    } else {
+                        inLoop = false;
+                        for (let r = 0; r < loopCount; r++) {
+                            actions.push(...JSON.parse(JSON.stringify(loopBlock)));
+                        }
+                        if (actionObj) actions.push(actionObj);
+                    }
+                } else {
+                    if (actionObj) actions.push(actionObj);
+                }
+            }
+
+            if (inLoop && loopBlock.length > 0) {
+                for (let r = 0; r < loopCount; r++) {
+                    actions.push(...JSON.parse(JSON.stringify(loopBlock)));
+                }
+            }
+
+            return actions;
+        }
+
+        function parseActionLine(line, lineNumber) {
+            const regexMoveRight = /hero\.moveRight\(\s*\)/;
+            const regexMoveLeft = /hero\.moveLeft\(\s*\)/;
+            const regexMoveUp = /hero\.moveUp\(\s*\)/;
+            const regexMoveDown = /hero\.moveDown\(\s*\)/;
+            const regexAttack = /hero\.attack\(\s*\)/;
+
+            if (regexMoveRight.test(line)) {
+                return { type: 'move', dir: 'right', line: lineNumber };
+            } else if (regexMoveLeft.test(line)) {
+                return { type: 'move', dir: 'left', line: lineNumber };
+            } else if (regexMoveUp.test(line)) {
+                return { type: 'move', dir: 'up', line: lineNumber };
+            } else if (regexMoveDown.test(line)) {
+                return { type: 'move', dir: 'down', line: lineNumber };
+            } else if (regexAttack.test(line)) {
+                return { type: 'attack', line: lineNumber };
+            } else {
+                throw new Error(`Error Baris ${lineNumber}: Perintah "${line}" tidak dikenal. Periksa keselarasan huruf besar/kecil Python.`);
+            }
+        }
+
+        function runCode() {
+            if (isSimulating) return;
+
+            const codeText = document.getElementById('code-editor').value;
+            clearConsole();
+            appendConsoleLog(">> Mengkompilasi baris skrip Python...");
+
+            try {
+                executionSteps = parseCodeToActions(codeText);
+                if (executionSteps.length === 0) {
+                    appendConsoleLog("<span class='text-amber-400'>[Warning] Tidak ada perintah instruksi fungsional terdeteksi.</span>");
+                    return;
+                }
+
+                isSimulating = true;
+                currentStepIndex = 0;
+                speedMultiplier = parseFloat(document.getElementById('speed-selector').value);
+                
+                document.getElementById('btn-run').disabled = true;
+                document.getElementById('btn-run').classList.add('opacity-50', 'cursor-not-allowed');
+
+                appendConsoleLog(`>> Menjalankan ${executionSteps.length} perintah ksatria...`);
+                executeNextStep();
+
+            } catch (err) {
+                appendConsoleLog(`<span class='text-rose-500'>[ERROR] ${err.message}</span>`);
+                playSound('defeat');
+                showFailureModal(err.message);
+            }
+        }
+
+        function executeNextStep() {
+            if (!isSimulating) return;
+
+            if (currentStepIndex >= executionSteps.length) {
+                checkLevelCompletion();
+                return;
+            }
+
+            const step = executionSteps[currentStepIndex];
+            appendConsoleLog(`[Baris ${step.line}] Aksi: ${step.type} ${step.dir || ''}`);
+
+            if (step.dir === 'left') hero.faceDirection = 'left';
+            if (step.dir === 'right') hero.faceDirection = 'right';
+
+            if (step.type === 'move') {
+                let nextX = hero.x;
+                let nextY = hero.y;
+
+                if (step.dir === 'right') nextX++;
+                if (step.dir === 'left') nextX--;
+                if (step.dir === 'up') nextY--;
+                if (step.dir === 'down') nextY++;
+
+                // Collision with boundaries or interior stone wall obstacles
+                if (isBlocked(nextX, nextY)) {
+                    appendConsoleLog(`<span class='text-rose-400'>[TABRAKAN] Ksatria membentur rintangan dinding keras di grid (${nextX}, ${nextY})!</span>`);
+                    playSound('defeat');
+                    showFailureModal("Ksatria menabrak dinding batu! Koreksi jalur pergerakan algoritma kodemu.");
+                    stopSimulation();
+                    return;
+                }
+
+                // Check if moving into live goblin without attacking
+                const goblinHere = activeElements.find(el => el.type === 'goblin' && el.x === nextX && el.y === nextY && el.hp > 0);
+                if (goblinHere) {
+                    appendConsoleLog(`<span class='text-rose-500'>[DEADLY COLLISION] Ksatria berjalan tepat ke pelukan Goblin tanpa melayangkan serangan!</span>`);
+                    playSound('defeat');
+                    showFailureModal("Ksatria tereliminasi! Kamu tidak bisa berjalan langsung ke grid yang diisi Goblin sebelum mengalahkannya.");
+                    stopSimulation();
+                    return;
+                }
+
+                hero.x = nextX;
+                hero.y = nextY;
+                hero.targetX = hero.x * gridCellSize;
+                hero.targetY = hero.y * gridCellSize;
+                hero.isMoving = true;
+
+            } else if (step.type === 'attack') {
+                hero.isAttacking = true;
+                playSound('hit');
+
+                // Slays Goblins adjacent to the Hero
+                const goblinTarget = activeElements.find(el => {
+                    return el.type === 'goblin' && 
+                           el.hp > 0 &&
+                           Math.abs(el.x - hero.x) <= 1 && 
+                           Math.abs(el.y - hero.y) <= 1;
+                });
+
+                if (goblinTarget) {
+                    goblinTarget.hp = 0; // Slain!
+                    createSlashParticles(goblinTarget.x, goblinTarget.y);
+                    appendConsoleLog("<span class='text-emerald-400'>[TEBASAN MAUT] Berhasil! Goblin roboh oleh pedang ksatria!</span>");
+                } else {
+                    appendConsoleLog("<span class='text-amber-500'>[MELESAT] Tebasan pedang tidak mengenai musuh apa pun di sekitarmu.</span>");
+                }
+            }
+
+            checkElementInteractions();
+
+            currentStepIndex++;
+            const stepDuration = 800 / speedMultiplier;
+            setTimeout(executeNextStep, stepDuration);
+        }
+
+        function isBlocked(gx, gy) {
+            // Check outer boundaries
+            if (gx <= 0 || gx >= 9 || gy <= 0 || gy >= 7) return true;
+            
+            // Check custom interior obstacles for this specific stage
+            if (stageData.walls) {
+                const insideWall = stageData.walls.some(w => w.x === gx && w.y === gy);
+                if (insideWall) return true;
+            }
+
+            return false;
+        }
+
+        function checkElementInteractions() {
+            activeElements.forEach(item => {
+                if (item.x === hero.x && item.y === hero.y) {
+                    if (item.type === 'crystal' && !item.collected) {
+                        item.collected = true;
+                        playSound('coin');
+                        appendConsoleLog("<span class='text-emerald-300'>[DAPAT] Berhasil memanen Kristal Energi! (+15 Koin)</span>");
+                    } else if (item.type === 'chest' && !item.collected) {
+                        item.collected = true;
+                        playSound('coin');
+                        appendConsoleLog("<span class='text-amber-300'>[HARTA KARUN] Membuka peti emas megah! (+50 Koin)</span>");
+                    }
+                }
+            });
+        }
+
+        function checkLevelCompletion() {
+            const allCrystalsCollected = activeElements.filter(el => el.type === 'crystal' && !el.collected).length === 0;
+            const allChestsCollected = activeElements.filter(el => el.type === 'chest' && !el.collected).length === 0;
+            const goblinsSlain = activeElements.filter(el => el.type === 'goblin' && el.hp > 0).length === 0;
+
+            // Target door coordinates
+            const doorItem = activeElements.find(el => el.type === 'door');
+            const atGoalDoor = doorItem ? (hero.x === doorItem.x && hero.y === doorItem.y) : true;
+
+            // In Stage 2 of Forest Goblin, make sure everything is collected and goblins are dead at the exit
+            const isVictory = allCrystalsCollected && allChestsCollected && goblinsSlain && atGoalDoor;
+
+            if (isVictory) {
+                playSound('victory');
+                goldBalance += 150;
+                gemBalance += 30;
+
+                // Check if this is Level 1, Stage 2 Complete -> Triggers map transition unlock Level 2
+                if (currentLevelId === 1 && currentStageIndex === 1) {
+                    if (!unlockedLevels.includes(2)) {
+                        unlockedLevels.push(2);
+                    }
+                    document.getElementById('success-headline').innerText = "LEVEL 1 SELESAI!";
+                    document.getElementById('success-subheadline').innerText = "Hutan Goblin Terbuka di Peta!";
+                } else if (currentLevelId === 2 && currentStageIndex === 1) {
+                    document.getElementById('success-headline').innerText = "KAMPANYE SELESAI!";
+                    document.getElementById('success-subheadline').innerText = "Kamu Menguasai Semua Algoritma!";
+                } else {
+                    document.getElementById('success-headline').innerText = "TAHAP SELESAI!";
+                    document.getElementById('success-subheadline').innerText = "Lanjut ke Tahap Berikutnya";
+                }
+
+                setTimeout(showSuccessModal, 600);
+            } else {
+                playSound('defeat');
+                let failMessage = "Misi Belum Selesai! Ksatria harus mengumpulkan seluruh item, mengalahkan semua Goblin, dan mengakhiri perjalanan tepat di atas Pintu Piala.";
+                showFailureModal(failMessage);
+            }
+            stopSimulation();
+        }
+
+        function stopSimulation() {
+            isSimulating = false;
+            document.getElementById('btn-run').disabled = false;
+            document.getElementById('btn-run').classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        function resetArena() {
+            stopSimulation();
+            initLevelArena(currentLevelId, currentStageIndex);
+        }
+
+        function appendConsoleLog(message) {
+            const logs = document.getElementById('console-logs');
+            logs.innerHTML += `<div>${message}</div>`;
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function clearConsole() {
+            document.getElementById('console-logs').innerHTML = '';
+        }
+
+        // ============================================
+        // POPUPS & TRANSITIONS
+        // ============================================
+        function showSuccessModal() {
+            document.getElementById('modal-success').classList.remove('hidden');
+        }
+
+        function closeSuccessModal() {
+            document.getElementById('modal-success').classList.add('hidden');
+        }
+
+        function proceedToNextStage() {
+            closeSuccessModal();
+            
+            // Check if level completely cleared (2 Stages beaten)
+            if (currentStageIndex < 1) {
+                // Progress to Tahap 2 of same level
+                currentStageIndex++;
+                initLevelArena(currentLevelId, currentStageIndex);
+            } else {
+                // If Tahap 2 complete, automatically exit back to Campaign Map
+                goToMap();
+                updateGlobalStats();
+            }
+        }
+
+        function showFailureModal(reason) {
+            document.getElementById('failure-reason-desc').innerText = reason;
+            document.getElementById('modal-failure').classList.remove('hidden');
+        }
+
+        function closeFailureModal() {
+            document.getElementById('modal-failure').classList.add('hidden');
+            resetArena();
+        }
+
+        // ============================================
+        // CORE RUN ANIMATION LOOP
+        // ============================================
+        function loop() {
+            drawGame();
+            drawParticles();
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = function() {
+            goToMap();
+            updateGlobalStats();
+            loop(); 
+        };
+    </script>
+</body>
+</html>
